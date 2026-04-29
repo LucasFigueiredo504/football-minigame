@@ -1,129 +1,53 @@
-import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import logo from "../assets/m_logo.png";
-
-const NAV_LINKS = ["Sobre", "Galeria", "Avaliações", "Contato"] as const;
+import { useLocation, useNavigate } from "react-router-dom";
+import { loadClub, formatMoney } from "../lib/store";
 
 export function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 60);
-    window.addEventListener("scroll", fn);
-    return () => window.removeEventListener("scroll", fn);
-  }, []);
-
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const club = loadClub();
   return (
-    <>
-      <motion.nav
-        initial={false}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-        className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center transition-all duration-300 px-6 md:px-12 py-3"
-        style={{
-          background:
-            scrolled || menuOpen
-              ? "color-mix(in srgb, var(--color-black) 94%, transparent)"
-              : "transparent",
-          backdropFilter: scrolled || menuOpen ? "blur(12px)" : "none",
-          borderBottom:
-            scrolled || menuOpen
-              ? "1px solid color-mix(in srgb, var(--color-green-dark) 60%, transparent)"
-              : "1px solid transparent",
-        }}
-      >
-        {/* LOGO */}
-        <motion.a
-          href="#"
-          className="flex items-center"
-          initial={{ opacity: 0, x: -12 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-        >
-          <img
-            src={logo}
-            alt="Maloca Bela Vista"
-            className="w-12 h-12 md:w-16 md:h-16 object-contain"
-          />
-        </motion.a>
-
-        {/* DESKTOP NAV */}
-        <ul className="hidden md:flex gap-10 list-none m-0 p-0">
-          {NAV_LINKS.map((item, i) => (
-            <motion.li
-              key={item}
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.4,
-                delay: 0.2 + i * 0.08,
-                ease: "easeOut",
-              }}
-            >
-              <a
-                href={`#${item.toLowerCase()}`}
-                className="font-condensed font-semibold uppercase transition-colors duration-200 text-[0.8rem] tracking-[.18em] text-white/80 hover:text-green-light"
-              >
-                {item}
-              </a>
-            </motion.li>
-          ))}
-        </ul>
-
-        {/* MOBILE BUTTON */}
-        <motion.button
-          onClick={() => setMenuOpen((v) => !v)}
-          className="md:hidden flex items-center justify-center w-10 h-10 rounded border border-green-dark/80 text-white"
-          aria-label="Menu"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4, delay: 0.3 }}
-        >
-          {menuOpen ? <X size={20} /> : <Menu size={20} />}
-        </motion.button>
-      </motion.nav>
-
-      {/* MOBILE DRAWER */}
-      <AnimatePresence>
-        {menuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
-            className="md:hidden fixed left-0 right-0 z-40 flex flex-col gap-1 p-6"
+    <nav
+      className="flex items-center justify-between px-8 py-4 border-b"
+      style={{ borderColor: "#1a1a1a" }}
+    >
+      <span className="text-2xl font-black tracking-tight text-white">
+        ⚽ SoccerSim
+      </span>
+      <div className="flex gap-1">
+        {[
+          { path: "/market", label: "Market" },
+          { path: "/club", label: "Club" },
+          { path: "/matches", label: "Matches" },
+        ].map((p) => (
+          <button
+            key={p.path}
+            onClick={() => navigate(p.path)}
+            className="px-5 py-2 rounded-lg text-sm font-black uppercase tracking-widest transition-all"
             style={{
-              top: 64,
-              background:
-                "color-mix(in srgb, var(--color-black) 97%, transparent)",
-              backdropFilter: "blur(16px)",
-              borderBottom:
-                "1px solid color-mix(in srgb, var(--color-green-dark) 60%, transparent)",
+              background: (
+                p.path === "/" ? pathname === "/" : pathname.startsWith(p.path)
+              )
+                ? "#1D9E75"
+                : "transparent",
+              color: (
+                p.path === "/" ? pathname === "/" : pathname.startsWith(p.path)
+              )
+                ? "white"
+                : "#666",
             }}
           >
-            {NAV_LINKS.map((item, i) => (
-              <motion.a
-                key={item}
-                href={`#${item.toLowerCase()}`}
-                onClick={() => setMenuOpen(false)}
-                initial={{ opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.25, delay: i * 0.06 }}
-                className="font-condensed font-semibold uppercase tracking-widest block py-3 text-[1.4rem] text-white/85"
-                style={{
-                  letterSpacing: ".18em",
-                  borderBottom:
-                    "1px solid color-mix(in srgb, var(--color-green-dark) 30%, transparent)",
-                }}
-              >
-                {item}
-              </motion.a>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-col items-end">
+        <span className="text-[10px] text-gray-600 uppercase tracking-widest">
+          Budget
+        </span>
+        <span className="text-lg font-black" style={{ color: "#1D9E75" }}>
+          {formatMoney(club.budget)}
+        </span>
+      </div>
+    </nav>
   );
 }

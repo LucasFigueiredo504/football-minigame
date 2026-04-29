@@ -5,6 +5,9 @@ import RootLayout from "./layouts/RootLayout";
 
 // Pages
 import App from "./App";
+import MarketPage from "./pages/Market";
+import ClubPage from "./pages/Club";
+import MatchesPage from "./pages/Matches";
 //import NotFound from "@/pages/NotFound";
 
 const router = createBrowserRouter([
@@ -16,6 +19,18 @@ const router = createBrowserRouter([
       {
         index: true,
         element: <App />,
+      },
+      {
+        path: "/market",
+        element: <MarketPage />,
+      },
+      {
+        path: "/club",
+        element: <ClubPage />,
+      },
+      {
+        path: "/matches",
+        element: <MatchesPage />,
       },
     ],
   },
