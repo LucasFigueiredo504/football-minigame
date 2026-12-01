@@ -1,18 +1,19 @@
-import { useState, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   loadClub,
+  saveClub,
   loadSeason,
-  saveSeason,
   startNewSeason,
   formatMoney,
   loadResults,
   COMPETITION_CONFIG,
-  updateStandingsAfterMatch,
   squadReadinessError,
   isPlayerUnavailable,
   unavailableReason,
-  FORMATIONS,
+  getSeasonSalary,
+  getNewSeasonBlockReason,
+  MINIMUM_SQUAD_SIZE,
 } from "../lib/store";
 import type {
   MatchResult,
@@ -23,7 +24,7 @@ import type {
   ClubPlayer,
 } from "../lib/store";
 import { Navbar } from "../components/Navbar";
-
+import { useI18n } from "../lib/i18n";
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function computeClubAvgSkills(players: ClubPlayer[]) {
@@ -94,6 +95,7 @@ function StandingsTable({
   rows: StandingRow[];
   color: string;
 }) {
+  const { t } = useI18n();
   if (!rows || rows.length === 0) return null;
   const sorted = [...rows].sort((a, b) => {
     if (b.pts !== a.pts) return b.pts - a.pts;
@@ -108,7 +110,7 @@ function StandingsTable({
       <table className="w-full text-xs">
         <thead>
           <tr style={{ background: "#141414" }}>
-            {["#", "Club", "P", "W", "D", "L", "GD", "Pts"].map((h) => (
+            {[ "#", t("club"), t("playedShort"), t("wonShort"), t("drawnShort"), t("lostShort"), t("goalsDiff"), t("points")].map((h) => (
               <th
                 key={h}
                 className="py-2 px-2 text-left font-black uppercase tracking-widest text-gray-600 text-[9px]"
@@ -173,6 +175,7 @@ function CompetitionModal({
   season: SeasonState;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const comp = COMPETITION_CONFIG[compId];
   const rows = season.standings[compId] ?? [];
 
@@ -223,9 +226,9 @@ function CompetitionModal({
           </p>
           <div className="grid grid-cols-3 gap-3">
             {[
-              { label: "Teams", value: `${comp.teams}` },
-              { label: "Prize", value: formatMoney(comp.prize) },
-              { label: "Season", value: `${season.year}/${season.year + 1}` },
+              { label: t("teams"), value: `${comp.teams}` },
+              { label: t("prize"), value: formatMoney(comp.prize) },
+              { label: t("season"), value: `${season.year}/${season.year + 1}` },
             ].map((s) => (
               <div
                 key={s.label}
@@ -269,11 +272,18 @@ function CompetitionModal({
 
 function SeasonEndScreen({
   season,
+  club,
   onNewSeason,
+  onGoToClub,
 }: {
   season: SeasonState;
+  club: ReturnType<typeof loadClub>;
   onNewSeason: () => void;
+  onGoToClub: () => void;
 }) {
+  const { t } = useI18n();
+  const blockReason = getNewSeasonBlockReason(club);
+  const salary = getSeasonSalary(club);
   const compIds: CompetitionId[] = ["league", "supercup", "cup", "continental"];
   const winners = compIds.map((cid) => {
     const rows = season.standings[cid] ?? [];
@@ -299,13 +309,13 @@ function SeasonEndScreen({
         </div>
         <div className="text-center">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-600 mb-2">
-            Season {season.year}/{season.year + 1}
+            {t("season")} {season.year}/{season.year + 1}
           </p>
           <h1 className="text-5xl font-black uppercase tracking-tight text-white">
-            Season Complete
+            {t("seasonComplete")}
           </h1>
           <p className="text-gray-500 text-sm mt-2 uppercase tracking-widest">
-            {playerWins.length} trophy{playerWins.length !== 1 ? "ies" : ""} won
+            {playerWins.length} {playerWins.length === 1 ? t("trophy") : t("trophies")} {t("won")}
           </p>
         </div>
         <div className="w-full flex flex-col gap-3">
@@ -330,7 +340,7 @@ function SeasonEndScreen({
                     className="text-xs font-bold"
                     style={{ color: isPlayerWinner ? comp.color : "#555" }}
                   >
-                    {winner ? `Winner: ${winner.name}` : "No data"}
+                    {winner ? `${t("winner")}: ${winner.name}` : t("noData")}
                   </span>
                 </div>
                 {isPlayerWinner && (
@@ -338,7 +348,7 @@ function SeasonEndScreen({
                     className="text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full"
                     style={{ background: comp.color, color: "#000" }}
                   >
-                    🏆 Won
+                    🏆 {t("won")}
                   </span>
                 )}
               </div>
@@ -347,22 +357,60 @@ function SeasonEndScreen({
         </div>
         <div className="w-full">
           <p className="text-[10px] font-black uppercase tracking-widest text-gray-600 mb-2">
-            Final League Table
+            {t("finalTable")}
           </p>
           <StandingsTable
             rows={season.standings.league ?? []}
             color={COMPETITION_CONFIG.league.color}
           />
         </div>
-        <button
-          onClick={onNewSeason}
-          className="w-full py-4 rounded-2xl text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
-          style={{ background: "#1D9E75" }}
+        <div
+          className="w-full rounded-2xl px-5 py-4"
+          style={{ background: "#111", border: "1px solid #222" }}
         >
-          ▶ Start New Season ({season.year + 1}/{season.year + 2})
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                    {t("squad")}
+              </p>
+              <p className="text-sm font-black text-white">
+                {club.players.length} / {MINIMUM_SQUAD_SIZE} {t("minimumSquad")}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                {t("salary")}
+              </p>
+              <p className="text-sm font-black text-white">{formatMoney(salary)}</p>
+            </div>
+          </div>
+          {blockReason && (
+            <p className="mt-3 text-xs font-bold text-red-400 leading-relaxed">
+              ⚠ {club.players.length < MINIMUM_SQUAD_SIZE
+                ? t("needPlayers")
+                : `${formatMoney(salary - club.budget)} ${t("needSalary")}`}
+            </p>
+          )}
+        </div>
+        {blockReason && (
+          <button
+            onClick={onGoToClub}
+            className="w-full py-3 rounded-2xl text-sm font-black uppercase tracking-widest text-white"
+            style={{ background: "#1a1a1a", border: "1px solid #333" }}
+          >
+            {t("goToClub")}
+          </button>
+        )}
+        <button
+          onClick={blockReason ? undefined : onNewSeason}
+          disabled={!!blockReason}
+          className="w-full py-4 rounded-2xl text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
+          style={{ background: blockReason ? "#333" : "#1D9E75" }}
+        >
+          ▶ {t("startNewSeason")} ({season.year + 1}/{season.year + 2})
         </button>
         <p className="text-[10px] text-gray-700 uppercase tracking-widest text-center">
-          All squad and budget data carries over to the new season
+          {t("carriesOver")}
         </p>
       </div>
     </div>
@@ -378,6 +426,7 @@ function SquadWarning({
   error: string;
   onGoToClub: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className="flex items-start gap-3 px-4 py-3 rounded-xl mt-3"
@@ -386,7 +435,7 @@ function SquadWarning({
       <span className="text-lg flex-shrink-0 mt-0.5">⚠️</span>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-black text-red-400 uppercase tracking-widest mb-1">
-          Squad Issue
+          {t("squadIssue")}
         </p>
         <p className="text-xs text-red-300 leading-snug">{error}</p>
       </div>
@@ -395,7 +444,7 @@ function SquadWarning({
         className="flex-shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest"
         style={{ background: "#ef4444", color: "#fff" }}
       >
-        Fix →
+        {t("fix")} →
       </button>
     </div>
   );
@@ -408,6 +457,7 @@ function UnavailablePlayersBar({
 }: {
   club: ReturnType<typeof loadClub>;
 }) {
+  const { t } = useI18n();
   const unavailable = club.players.filter(isPlayerUnavailable);
   if (unavailable.length === 0) return null;
 
@@ -417,7 +467,7 @@ function UnavailablePlayersBar({
       style={{ background: "#111", border: "1px solid #1f1f1f" }}
     >
       <p className="text-[10px] font-black uppercase tracking-widest text-gray-600">
-        Players Unavailable
+        {t("playersUnavailable")}
       </p>
       <div className="flex flex-wrap gap-2">
         {unavailable.map((p) => {
@@ -469,9 +519,12 @@ function MatchCard({
   onPlay: () => void;
   onDetails: () => void;
 }) {
+  const { t } = useI18n();
   const comp = COMPETITION_CONFIG[match.competitionId];
   const diff = DIFF_STYLE[match.difficulty];
   const isBlocked = !!squadError;
+  const isUnavailable = !isNext;
+  const cannotPlay = isBlocked || isUnavailable;
 
   return (
     <div
@@ -531,7 +584,7 @@ function MatchCard({
             </span>
             {match.home && (
               <span className="text-[9px] font-bold text-green-500 uppercase tracking-widest mt-0.5">
-                Home
+                {t("home")}
               </span>
             )}
           </div>
@@ -555,7 +608,7 @@ function MatchCard({
             </span>
             {!match.home && (
               <span className="text-[9px] font-bold text-yellow-500 uppercase tracking-widest mt-0.5">
-                Away
+                {t("away")}
               </span>
             )}
           </div>
@@ -566,12 +619,29 @@ function MatchCard({
             className="text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full"
             style={{ background: diff.bg, color: diff.color }}
           >
-            {match.difficulty}
+            {match.difficulty === "Easy"
+              ? t("easy")
+              : match.difficulty === "Medium"
+                ? t("medium")
+                : match.difficulty === "Hard"
+                  ? t("hard")
+                  : t("elite")}
           </span>
           <span className="text-[10px] text-gray-600">📍 {match.venue}</span>
         </div>
 
-        {/* Squad warning inline */}
+        {/* Availability and squad warnings */}
+        {isUnavailable && (
+          <div
+            className="flex items-start gap-2 px-3 py-2 rounded-xl mb-3"
+            style={{ background: "#1a1a1a", border: "1px solid #333" }}
+          >
+            <span className="text-sm flex-shrink-0">🔒</span>
+            <p className="text-[10px] text-gray-400 leading-snug">
+              {t("nextMatchAvailable")}
+            </p>
+          </div>
+        )}
         {isBlocked && isNext && (
           <div
             className="flex items-start gap-2 px-3 py-2 rounded-xl mb-3"
@@ -586,16 +656,20 @@ function MatchCard({
 
         <div className="flex gap-2">
           <button
-            onClick={isBlocked ? undefined : onPlay}
-            disabled={isBlocked}
-            title={isBlocked ? (squadError ?? undefined) : undefined}
+            onClick={cannotPlay ? undefined : onPlay}
+            disabled={cannotPlay}
+            title={isBlocked ? (squadError ?? undefined) : isUnavailable ? t("nextMatchAvailable") : undefined}
             className="flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest text-white transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
             style={{
-              background: isBlocked ? "#333" : isNext ? comp.color : "#1a1a1a",
-              border: isNext || isBlocked ? "none" : "1px solid #2a2a2a",
+              background: cannotPlay ? "#333" : comp.color,
+              border: cannotPlay ? "none" : "1px solid #2a2a2a",
             }}
           >
-            {isBlocked ? "⚠ Fix Squad First" : "▶ Play Match"}
+            {isUnavailable
+              ? `🔒 ${t("matchOfTheDay")}`
+              : isBlocked
+                ? `⚠ ${t("fixSquad")}`
+                : `▶ ${t("playMatch")}`}
           </button>
           <button
             onClick={onDetails}
@@ -618,6 +692,7 @@ function MatchCard({
 
 export default function MatchesPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const club = loadClub();
   const colors = club.colors ?? { primary: "#1D9E75", secondary: "#ffffff" };
 
@@ -625,21 +700,27 @@ export default function MatchesPage() {
     loadSeason(club.name),
   );
   const [detailsComp, setDetailsComp] = useState<CompetitionId | null>(null);
-  const [filter, setFilter] = useState<CompetitionId | "all">("all");
+  const [standingComp, setStandingComp] = useState<CompetitionId>("league");
 
   const recentResults = loadResults().slice(0, 5);
 
-  const refreshSeason = useCallback(() => {
-    const fresh = loadSeason(club.name);
-    setSeason(fresh);
-  }, [club.name]);
+  useEffect(() => {
+    const nextMatch = season.fixtures.find((fixture) => !fixture.played);
+    if (nextMatch) setStandingComp(nextMatch.competitionId);
+  }, [season.fixtures]);
 
   if (season.seasonComplete) {
     return (
       <SeasonEndScreen
         season={season}
+        club={club}
+        onGoToClub={() => navigate("/club")}
         onNewSeason={() => {
-          const next = startNewSeason(club.name);
+          if (getNewSeasonBlockReason(club)) return;
+          const salary = getSeasonSalary(club);
+          const paidClub = { ...club, budget: club.budget - salary };
+          saveClub(paidClub);
+          const next = startNewSeason(paidClub.name);
           setSeason(next);
         }}
       />
@@ -647,15 +728,13 @@ export default function MatchesPage() {
   }
 
   const remaining = season.fixtures.filter((f) => !f.played);
-  const visible =
-    filter === "all"
-      ? remaining
-      : remaining.filter((f) => f.competitionId === filter);
 
   // Check squad readiness once for all cards
   const squadError = squadReadinessError(club);
 
   const handlePlay = (match: SeasonFixture) => {
+    const firstRemaining = season.fixtures.find((fixture) => !fixture.played);
+    if (!firstRemaining || firstRemaining.id !== match.id) return;
     // Double-check readiness before navigating
     const err = squadReadinessError(club);
     if (err) return; // blocked
@@ -711,23 +790,23 @@ export default function MatchesPage() {
 
       <Navbar />
 
-      <div className="px-5 sm:px-8 pt-8 pb-20 max-w-2xl mx-auto">
+      <div className="px-5 sm:px-8 pt-8 pb-20 max-w-[1600px] mx-auto">
         {/* Header */}
         <div className="mb-7">
           <div className="flex items-center justify-between mb-1">
             <h1 className="text-5xl font-black uppercase tracking-tight text-white">
-              Fixtures
+              {t("fixtures")}
             </h1>
             <span
               className="text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full"
               style={{ background: "#161616", color: "#555" }}
             >
-              Season {season.year}/{season.year + 1}
+              {t("season")} {season.year}/{season.year + 1}
             </span>
           </div>
           <div className="flex items-center gap-3 mt-2">
             <p className="text-gray-500 text-sm uppercase tracking-widest">
-              {remaining.length} remaining · {playedCount}/{totalCount} played
+              {remaining.length} {t("remaining")} · {playedCount}/{totalCount} {t("played")}
             </p>
             <div
               className="flex-1 h-1 rounded-full overflow-hidden"
@@ -755,115 +834,114 @@ export default function MatchesPage() {
           />
         )}
 
-        {/* Recent Results */}
-        {recentResults.length > 0 && (
-          <div className="mb-7 mt-5">
-            <p className="text-[10px] font-black uppercase tracking-widest text-gray-600 mb-3">
-              Recent Results
-            </p>
-            <div className="flex flex-col gap-2">
-              {recentResults.map((r) => (
-                <ResultBadge key={r.id} result={r} />
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(280px,0.9fr)_minmax(280px,1fr)_minmax(420px,1.35fr)] gap-5 items-start">
+          {/* Next matches */}
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                {t("nextMatches")}
+              </p>
+              <span className="text-[10px] font-bold text-gray-600">
+                {remaining.length} {t("remaining")}
+              </span>
+            </div>
+            <div className="flex flex-col gap-3">
+              {remaining.map((match) => (
+                <MatchCard
+                  key={match.id}
+                  match={match}
+                  isNext={match.id === remaining[0]?.id}
+                  clubName={club.name}
+                  clubColors={colors}
+                  squadError={squadError}
+                  onPlay={() => handlePlay(match)}
+                  onDetails={() => setDetailsComp(match.competitionId)}
+                />
               ))}
+              {remaining.length === 0 && (
+                <div className="text-center py-16 text-gray-600 font-black uppercase tracking-widest text-xs">
+                  {t("allMatchesPlayed")}
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          </section>
 
-        {/* Filter pills */}
-        <div className="flex gap-2 flex-wrap mb-7 mt-5">
-          <button
-            onClick={() => setFilter("all")}
-            className="px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all"
-            style={{
-              background: filter === "all" ? "#ffffff" : "#1a1a1a",
-              color: filter === "all" ? "#000" : "#666",
-            }}
-          >
-            All
-          </button>
-          {compIds.map((cid) => {
-            const c = COMPETITION_CONFIG[cid];
-            const count = remaining.filter(
-              (f) => f.competitionId === cid,
-            ).length;
-            return (
-              <button
-                key={cid}
-                onClick={() => setFilter(cid)}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all"
-                style={{
-                  background: filter === cid ? c.color : "#1a1a1a",
-                  color: filter === cid ? "#000" : c.color,
-                  border: `1px solid ${filter === cid ? c.color : "#222"}`,
-                }}
+          {/* Match history */}
+          <section>
+            <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-3">
+              {t("history")}
+            </p>
+            {recentResults.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {recentResults.map((r) => (
+                  <ResultBadge key={r.id} result={r} />
+                ))}
+              </div>
+            ) : (
+              <div
+                className="rounded-2xl px-5 py-12 text-center text-xs font-black uppercase tracking-widest text-gray-600"
+                style={{ background: "#0d0d0d", border: "1px solid #161616" }}
               >
-                {c.icon} {c.shortName}{" "}
-                {count > 0 && <span className="opacity-70">({count})</span>}
-              </button>
-            );
-          })}
-        </div>
+                {t("noData")}
+              </div>
+            )}
+          </section>
 
-        {/* Match cards */}
-        <div className="flex flex-col gap-4">
-          {visible.map((match, i) => (
-            <MatchCard
-              key={match.id}
-              match={match}
-              isNext={i === 0 && filter === "all"}
-              clubName={club.name}
-              clubColors={colors}
-              squadError={squadError}
-              onPlay={() => handlePlay(match)}
-              onDetails={() => setDetailsComp(match.competitionId)}
-            />
-          ))}
-          {visible.length === 0 && (
-            <div className="text-center py-20 text-gray-600 font-black uppercase tracking-widest">
-              {remaining.length === 0
-                ? "All matches played this season!"
-                : "No remaining fixtures in this competition"}
+          {/* Competition standings */}
+          <section
+            className="rounded-2xl p-4 sticky top-4"
+            style={{ background: "#0d0d0d", border: "1px solid #161616" }}
+          >
+            <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-3">
+              {t("standings")}
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-4 gap-1.5 mb-4">
+              {compIds.map((cid) => {
+                const c = COMPETITION_CONFIG[cid];
+                const active = standingComp === cid;
+                return (
+                  <button
+                    key={cid}
+                    onClick={() => setStandingComp(cid)}
+                    className="px-2 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all"
+                    title={c.name}
+                    style={{
+                      background: active ? c.color : "#161616",
+                      color: active ? "#000" : c.color,
+                      border: `1px solid ${active ? c.color : "#222"}`,
+                    }}
+                  >
+                    {c.icon} {c.shortName}
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </div>
-
-        {/* Competition standings legend */}
-        <div
-          className="mt-10 rounded-2xl p-5"
-          style={{ background: "#0d0d0d", border: "1px solid #161616" }}
-        >
-          <p className="text-[10px] font-black uppercase tracking-widest text-gray-600 mb-4">
-            Standings
-          </p>
-          <div className="flex flex-col gap-6">
-            {compIds.map((cid) => {
-              const c = COMPETITION_CONFIG[cid];
-              const rows = season.standings[cid] ?? [];
+            {(() => {
+              const c = COMPETITION_CONFIG[standingComp];
+              const rows = season.standings[standingComp] ?? [];
               const playerRow = rows.find((r) => r.isPlayer);
               return (
-                <div key={cid}>
+                <div>
                   <button
-                    onClick={() => setDetailsComp(cid)}
-                    className="flex items-center gap-3 mb-3 w-full text-left hover:opacity-80 transition-opacity"
+                    onClick={() => setDetailsComp(standingComp)}
+                    className="flex items-center gap-3 mb-3 w-full text-left"
                   >
                     <span className="text-xl">{c.icon}</span>
-                    <span className="text-sm font-black text-white">
-                      {c.name}
-                    </span>
+                    <span className="text-sm font-black text-white">{c.name}</span>
                     {playerRow && (
                       <span
                         className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ml-auto"
                         style={{ background: `${c.color}22`, color: c.color }}
                       >
-                        {playerRow.pts} pts · {playerRow.played} played
+                        {playerRow.pts} {t("points")} · {playerRow.played} {t("played")}
                       </span>
                     )}
                   </button>
                   <StandingsTable rows={rows} color={c.color} />
                 </div>
               );
-            })}
-          </div>
+            })()}
+          </section>
         </div>
       </div>
     </div>

@@ -691,6 +691,30 @@ export function updateStandingsAfterMatch(
   };
 }
 
+export const MINIMUM_SQUAD_SIZE = 18;
+export const SEASON_SALARY_RATE = 0.30;
+
+export function getSeasonSalary(club: ClubState): number {
+  return club.players.reduce(
+    (total, player) =>
+      total + Math.round(calcPrice(player.skills, player.role) * SEASON_SALARY_RATE),
+    0,
+  );
+}
+
+export function getNewSeasonBlockReason(club: ClubState): string | null {
+  if (club.players.length < MINIMUM_SQUAD_SIZE) {
+    return `You need at least ${MINIMUM_SQUAD_SIZE} players to start the next season.`;
+  }
+
+  const salary = getSeasonSalary(club);
+  if (club.budget < salary) {
+    return `You need ${formatMoney(salary - club.budget)} more to pay the season salary. Sell players before continuing.`;
+  }
+
+  return null;
+}
+
 // ─── Injury & Card System ─────────────────────────────────────────────────────
 
 /**
@@ -769,8 +793,8 @@ export function applyMatchEventsToClub(
       } else if (ev.type === "yellow") {
         const current = status.yellowCards ?? 0;
         const newCount = current + 1;
-        if (newCount >= 3) {
-          // 3 yellows = 1 game suspension
+        if (newCount >= 2) {
+          // 2 yellows = 1 game suspension
           status.suspended = true;
           status.suspensionGamesLeft = 1;
           status.yellowCards = 0;

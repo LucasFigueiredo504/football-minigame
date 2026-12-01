@@ -14,6 +14,7 @@ import {
   DEFAULT_COLORS,
   isPlayerUnavailable,
   unavailableReason,
+  MINIMUM_SQUAD_SIZE,
 } from "../lib/store";
 import type {
   ClubState,
@@ -23,7 +24,7 @@ import type {
   TeamColors,
 } from "../lib/store";
 import { Navbar } from "../components/Navbar";
-
+import { useI18n } from "../lib/i18n";
 const FORMATION_KEYS: FormationKey[] = [
   "4-3-3",
   "4-4-2",
@@ -109,6 +110,7 @@ function FormationModal({
   onSelect: (f: FormationKey) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center"
@@ -121,7 +123,7 @@ function FormationModal({
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-black uppercase tracking-widest text-white mb-4">
-          Formation
+          {t("formation")}
         </h2>
         <div className="flex flex-col gap-2">
           {FORMATION_KEYS.map((f) => {
@@ -157,7 +159,7 @@ function FormationModal({
           className="mt-4 w-full py-2 rounded-xl text-xs font-black uppercase tracking-widest text-gray-500"
           style={{ background: "#1a1a1a" }}
         >
-          Cancel
+          {t("cancel")}
         </button>
       </div>
     </div>
@@ -174,6 +176,7 @@ function ColorModal({
   onChange: (c: TeamColors) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [local, setLocal] = useState<TeamColors>(colors);
   const apply = () => {
     onChange(local);
@@ -192,7 +195,7 @@ function ColorModal({
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-black uppercase tracking-widest text-white mb-4">
-          Team Colors
+          {t("teamColors")}
         </h2>
         <div className="flex items-center justify-center gap-4 mb-5">
           <div
@@ -206,13 +209,13 @@ function ColorModal({
             ⚽
           </div>
           <div className="text-xs text-gray-500 font-bold uppercase tracking-widest text-center">
-            Kit
+            {t("kitPreview").split(" ")[0]}
             <br />
-            Preview
+            {t("kitPreview").split(" ").slice(1).join(" ") || ""}
           </div>
         </div>
         <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">
-          Presets
+          {t("presets")}
         </p>
         <div className="grid grid-cols-4 gap-2 mb-4">
           {COLOR_PRESETS.map((preset) => (
@@ -239,7 +242,7 @@ function ColorModal({
         <div className="flex flex-col gap-3 mb-5">
           <div className="flex items-center gap-3">
             <label className="text-xs font-black uppercase tracking-widest text-gray-400 w-20">
-              Primary
+              {t("primary")}
             </label>
             <input
               type="color"
@@ -255,7 +258,7 @@ function ColorModal({
           </div>
           <div className="flex items-center gap-3">
             <label className="text-xs font-black uppercase tracking-widest text-gray-400 w-20">
-              Secondary
+              {t("secondary")}
             </label>
             <input
               type="color"
@@ -276,14 +279,14 @@ function ColorModal({
             className="flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest text-white"
             style={{ background: "#1D9E75" }}
           >
-            Apply
+            {t("apply")}
           </button>
           <button
             onClick={onClose}
             className="flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest text-gray-500"
             style={{ background: "#1a1a1a" }}
           >
-            Cancel
+            {t("cancel")}
           </button>
         </div>
       </div>
@@ -475,6 +478,7 @@ function BenchRow({
   onSell: () => void;
   slotLabel: string | null;
 }) {
+  const { t } = useI18n();
   const ovr = overallRating(player.skills);
   const roleCol = ROLE_COLOR[player.role];
   const sellPrice = Math.round(calcPrice(player.skills, player.role) * 0.7);
@@ -552,9 +556,9 @@ function BenchRow({
           )}
         </div>
         {/* Yellow card warning */}
-        {!unavail && yellowCount === 2 && (
+        {!unavail && yellowCount === 1 && (
           <div className="text-[9px] font-black text-yellow-400 mt-0.5">
-            🟨🟨 1 more yellow = suspended!
+            🟨 {t("oneMoreYellow")}
           </div>
         )}
       </div>
@@ -588,6 +592,7 @@ function BenchRow({
 // ─── Club Page ────────────────────────────────────────────────────────────────
 export default function ClubPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [club, setClub] = useState<ClubState>(loadClub());
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(club.name);
@@ -710,6 +715,10 @@ export default function ClubPage() {
   };
 
   const handleSell = (player: ClubPlayer) => {
+    if (club.players.length <= MINIMUM_SQUAD_SIZE) {
+      showToast(`${t("keepPlayers")} ${MINIMUM_SQUAD_SIZE} ${t("players")}`);
+      return;
+    }
     const sellPrice = Math.round(calcPrice(player.skills, player.role) * 0.7);
     setClub((c) => ({
       ...c,
@@ -791,17 +800,17 @@ export default function ClubPage() {
                   setEditingName(true);
                   setNameInput(club.name);
                 }}
-                title="Click to rename"
+                title={t("rename")}
               >
                 {club.name} <span className="text-2xl text-gray-600">✎</span>
               </h1>
             )}
             <p className="text-gray-500 text-sm mt-1 uppercase tracking-widest">
-              {club.players.length} players · {positionedCount}/11 positioned ·
-              Avg OVR {avgOvr || "—"}
+              {club.players.length} {t("players")} · {positionedCount}/11 {t("positioned")} ·
+              {t("avgOvr")} {avgOvr || "—"}
               {unavailableInXI > 0 && (
                 <span className="ml-2 font-black text-red-400">
-                  · ⚠ {unavailableInXI} unavailable in XI
+                  · ⚠ {unavailableInXI} {t("unavailable")}
                 </span>
               )}
             </p>
@@ -826,7 +835,7 @@ export default function ClubPage() {
                   }}
                 />
               </span>
-              Colors
+              {t("colors")}
             </button>
             <button
               onClick={() => setShowFormation(true)}
@@ -851,12 +860,11 @@ export default function ClubPage() {
             <span className="text-xl flex-shrink-0">⚠️</span>
             <div>
               <p className="text-xs font-black text-red-400 uppercase tracking-widest mb-1">
-                Lineup Issue
+                {t("lineupIssue")}
               </p>
               <p className="text-xs text-red-300">
                 {unavailableInXI} player{unavailableInXI > 1 ? "s are" : " is"}{" "}
-                injured or suspended but in your starting XI. Remove them before
-                heading to Fixtures.
+                {t("squadLineupHint")}. {t("removeBeforeFixtures")}.
               </p>
             </div>
           </div>
@@ -866,17 +874,17 @@ export default function ClubPage() {
           <div className="flex flex-col items-center justify-center py-32 text-center">
             <div className="text-6xl mb-4">🏟️</div>
             <p className="text-2xl font-black text-white uppercase tracking-widest mb-2">
-              Squad Empty
+              {t("squadEmpty")}
             </p>
             <p className="text-gray-500 text-sm mb-6">
-              Head to the market to sign your first players.
+              {t("goToMarket")}
             </p>
             <button
               onClick={() => navigate("/market")}
               className="px-8 py-3 rounded-xl font-black uppercase tracking-widest text-white"
               style={{ background: "#1D9E75" }}
             >
-              Go to Market
+              {t("goToMarket")}
             </button>
           </div>
         ) : (
@@ -884,10 +892,10 @@ export default function ClubPage() {
             {/* Left: Pitch */}
             <div>
               <p className="text-xs font-black uppercase tracking-widest text-gray-500 mb-3">
-                Formation ({formation}) ·{" "}
+                {t("formation")} ({formation}) ·{" "}
                 {selectedSlot !== null
-                  ? `Select a player for ${slots[selectedSlot].label}`
-                  : "Click a slot or player"}
+                  ? `${t("formationHint")} ${slots[selectedSlot].label}`
+                  : t("clickSlotPlayer")}
               </p>
               <PitchView
                 players={pitchPlayers}
@@ -912,7 +920,7 @@ export default function ClubPage() {
                       if (p) handleRemoveFromSlot(p.id);
                     }}
                   >
-                    Remove from Formation
+                    {t("removeFromFormation")}
                   </button>
                 )}
             </div>
@@ -920,10 +928,10 @@ export default function ClubPage() {
             {/* Right: Squad list */}
             <div>
               <p className="text-xs font-black uppercase tracking-widest text-gray-500 mb-3">
-                Squad ·{" "}
+                {t("squad")} ·{" "}
                 {selectedSlot !== null
-                  ? "Pick a player to assign"
-                  : "Click to select · drag to position"}
+                  ? t("pickPlayer")
+                  : t("squadHint")}
               </p>
               <div className="flex flex-col gap-1">
                 {(["GK", "DEF", "MID", "ATT"] as Role[]).map((role) => {

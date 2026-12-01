@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
 import {
   loadClub,
   saveClub,
@@ -12,6 +11,7 @@ import {
 } from "../lib/store";
 import type { MarketPlayer, ClubState, Role } from "../lib/store";
 import { Navbar } from "../components/Navbar";
+import { useI18n } from "../lib/i18n";
 
 // ─── Skill Bar ────────────────────────────────────────────────────────────────
 function SkillBar({
@@ -54,6 +54,7 @@ function PlayerCard({
   canAfford: boolean;
   onBuy: () => void;
 }) {
+  const { t } = useI18n();
   const ovr = overallRating(player.skills);
   const roleCol = ROLE_COLOR[player.role];
   const ovrColor =
@@ -116,7 +117,7 @@ function PlayerCard({
         <div className="flex items-center justify-between mt-1">
           <div>
             <p className="text-[10px] text-gray-500 uppercase tracking-widest">
-              Price
+              {t("price")}
             </p>
             <p className="text-base font-black text-white">
               {formatMoney(player.price)}
@@ -124,7 +125,7 @@ function PlayerCard({
           </div>
           {owned ? (
             <span className="text-xs font-bold text-gray-600 uppercase tracking-widest">
-              Owned
+              {t("owned")}
             </span>
           ) : (
             <button
@@ -136,7 +137,7 @@ function PlayerCard({
                 color: "white",
               }}
             >
-              Buy
+              {t("buy")}
             </button>
           )}
         </div>
@@ -149,6 +150,7 @@ function PlayerCard({
 type FilterRole = "ALL" | Role;
 
 export default function MarketPage() {
+  const { t } = useI18n();
   const [market, setMarket] = useState<MarketPlayer[]>([]);
   const [club, setClub] = useState<ClubState>(loadClub());
   const [filter, setFilter] = useState<FilterRole>("ALL");
@@ -165,7 +167,7 @@ export default function MarketPage() {
   };
 
   const handleBuy = (player: MarketPlayer) => {
-    if (club.budget < player.price) return showToast("Not enough budget!");
+    if (club.budget < player.price) return showToast(t("notEnoughBudget"));
     const updated: ClubState = {
       ...club,
       budget: club.budget - player.price,
@@ -173,12 +175,12 @@ export default function MarketPage() {
     };
     setClub(updated);
     saveClub(updated);
-    showToast(`${player.name} signed! ${formatMoney(player.price)} spent.`);
+    showToast(`${player.name} ${t("signed")} ${formatMoney(player.price)}`);
   };
 
   const handleRefresh = () => {
     setMarket(refreshMarket());
-    showToast("Market refreshed!");
+    showToast(t("marketRefilled"));
   };
 
   const ownedIds = new Set(club.players.map((p) => p.id));
@@ -220,12 +222,12 @@ export default function MarketPage() {
         <div className="flex items-end justify-between">
           <div>
             <h1 className="text-5xl font-black uppercase tracking-tight text-white">
-              Transfer
+              {t("transferMarket").split(" ")[0]}
               <br />
-              Market
+              {t("transferMarket").split(" ").slice(1).join(" ") || t("market")}
             </h1>
             <p className="text-gray-500 text-sm mt-1 uppercase tracking-widest">
-              {market.length} players available
+              {market.length} {t("playersAvailable")}
             </p>
           </div>
           <button
@@ -237,7 +239,7 @@ export default function MarketPage() {
               border: "1px solid #222",
             }}
           >
-            ↺ Refresh
+            ↺ {t("refresh")}
           </button>
         </div>
 
@@ -262,7 +264,7 @@ export default function MarketPage() {
                   color: filter === r ? "white" : "#555",
                 }}
               >
-                {r}
+                {r === "ALL" ? t("all") : r}
               </button>
             ))}
           </div>
@@ -280,7 +282,7 @@ export default function MarketPage() {
                   color: sort === s ? "white" : "#555",
                 }}
               >
-                {s}
+                {s === "ovr" ? t("ovr") : s === "age" ? t("age") : t("price")}
               </button>
             ))}
           </div>

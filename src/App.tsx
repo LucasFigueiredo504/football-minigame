@@ -13,7 +13,7 @@ import {
   tickPlayerStatuses,
 } from "./lib/store";
 import type { MatchResult, MatchEvent, ClubPlayer } from "./lib/store";
-
+import { useI18n } from "./lib/i18n";
 interface Skills {
   atk: number;
   def: number;
@@ -340,17 +340,18 @@ function drawBall(ctx: CanvasRenderingContext2D, ball: Ball) {
 
 // ─── Live Event Banner ────────────────────────────────────────────────────────
 function LiveEventBanner({ events }: { events: LiveEvent[] }) {
+  const { t } = useI18n();
   if (events.length === 0) return null;
   const latest = events[events.length - 1];
   const config = {
     yellow: {
       icon: "🟨",
-      label: "Yellow Card",
+    label: t("yellowCard"),
       bg: "#b45309",
       color: "#fef08a",
     },
-    red: { icon: "🟥", label: "Red Card", bg: "#991b1b", color: "#fecaca" },
-    injury: { icon: "🚑", label: "Injured", bg: "#1e3a5f", color: "#bfdbfe" },
+    red: { icon: "🟥", label: t("redCard"), bg: "#991b1b", color: "#fecaca" },
+    injury: { icon: "🚑", label: t("injured"), bg: "#1e3a5f", color: "#bfdbfe" },
   }[latest.type];
 
   return (
@@ -391,6 +392,7 @@ function GoalOverlay({
   teamColor: string;
   count: number;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className="absolute inset-0 flex flex-col items-center justify-center z-20 pointer-events-none"
@@ -404,7 +406,7 @@ function GoalOverlay({
           animation: "goalPop 0.4s cubic-bezier(0.34,1.56,0.64,1)",
         }}
       >
-        ⚽ GOAL!
+        ⚽ {t("goal")}
       </div>
       <div className="text-xl font-black uppercase tracking-[0.3em] text-white mb-6 opacity-80">
         {teamName}
@@ -424,7 +426,7 @@ function GoalOverlay({
         {count > 0 ? count : "GO!"}
       </div>
       <div className="text-xs font-bold uppercase tracking-[0.4em] text-gray-500 mt-3">
-        Resuming…
+        {t("resuming")}
       </div>
       <style>{`
         @keyframes goalPop { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
@@ -452,6 +454,7 @@ function CountdownOverlay({
   awaySecondary: string;
   count: number;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className="absolute inset-0 flex flex-col items-center justify-center z-10"
@@ -473,7 +476,7 @@ function CountdownOverlay({
             {homeTeam}
           </span>
           <span className="text-[10px] text-green-400 font-bold uppercase tracking-widest">
-            Home
+            {t("home")}
           </span>
         </div>
         <div className="flex flex-col items-center">
@@ -494,7 +497,7 @@ function CountdownOverlay({
             {awayTeam}
           </span>
           <span className="text-[10px] text-yellow-400 font-bold uppercase tracking-widest">
-            Away
+            {t("away")}
           </span>
         </div>
       </div>
@@ -517,20 +520,21 @@ function CountdownOverlay({
 
 // ─── Post-Match Events Panel ──────────────────────────────────────────────────
 function MatchEventsPanel({ events }: { events: MatchEvent[] }) {
+  const { t } = useI18n();
   if (events.length === 0) return null;
   return (
     <div className="mt-4 w-full max-w-[800px]">
       <p className="text-[10px] font-black uppercase tracking-widest text-gray-600 mb-2">
-        Match Report
+        {t("matchReport")}
       </p>
       <div className="flex flex-col gap-1.5">
         {[...events]
           .sort((a, b) => a.minute - b.minute)
           .map((ev, i) => {
             const cfg = {
-              yellow: { icon: "🟨", label: "Yellow Card", color: "#fbbf24" },
-              red: { icon: "🟥", label: "Red Card", color: "#ef4444" },
-              injury: { icon: "🚑", label: "Injury", color: "#60a5fa" },
+              yellow: { icon: "🟨", label: t("yellowCard"), color: "#fbbf24" },
+              red: { icon: "🟥", label: t("redCard"), color: "#ef4444" },
+              injury: { icon: "🚑", label: t("injury"), color: "#60a5fa" },
             }[ev.type];
             return (
               <div
@@ -576,15 +580,16 @@ function ResultOverlay({
   hasNextMatch: boolean;
   matchEvents: MatchEvent[];
 }) {
+  const { t } = useI18n();
   const isPlayerTeamA = ctx.playerTeam === "home";
   const isDraw = scoreA === scoreB;
   const teamAWins = scoreA > scoreB;
   const playerWins = isPlayerTeamA ? teamAWins : !teamAWins;
   const outcomeLabel = isDraw
-    ? "It's a Draw!"
+    ? t("draw")
     : playerWins
-      ? "Victory!"
-      : "Defeat";
+      ? t("victory")
+      : t("defeat");
   const outcomeColor = isDraw ? "#fbbf24" : playerWins ? "#1D9E75" : "#D85A30";
 
   const yellowEvents = matchEvents.filter((e) => e.type === "yellow");
@@ -597,7 +602,7 @@ function ResultOverlay({
       style={{ background: "rgba(0,0,0,0.94)" }}
     >
       <p className="text-xs font-bold tracking-[0.4em] text-gray-500 mb-4 uppercase">
-        Full Time
+        {t("fullTime")}
       </p>
       <div className="flex items-center gap-8 mb-5">
         <div className="flex flex-col items-center">
@@ -663,7 +668,7 @@ function ResultOverlay({
           )}
           {(redEvents.length > 0 || injuryEvents.length > 0) && (
             <span className="text-[10px] text-gray-500 font-bold">
-              Players unavailable next game
+              {t("playersUnavailableNext")}
             </span>
           )}
         </div>
@@ -679,7 +684,7 @@ function ResultOverlay({
             border: "1px solid #333",
           }}
         >
-          ← Fixtures
+          ← {t("fixtures")}
         </button>
         {hasNextMatch && (
           <button
@@ -687,7 +692,7 @@ function ResultOverlay({
             className="px-6 py-3 rounded-xl font-bold tracking-widest text-sm uppercase transition-all hover:scale-105 active:scale-95"
             style={{ background: "#1D9E75", color: "#fff" }}
           >
-            Next Match →
+            {t("nextMatch")} →
           </button>
         )}
       </div>
@@ -698,6 +703,7 @@ function ResultOverlay({
 // ─── Match Page ───────────────────────────────────────────────────────────────
 function MatchPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const location = useLocation();
   const matchContext: MatchContext =
     (location.state as any)?.matchContext ?? DEFAULT_CONTEXT;
@@ -723,6 +729,7 @@ function MatchPage() {
   const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
   const liveEventIdRef = useRef(0);
   const eventsScheduledRef = useRef(false); // ensure events fired once per match
+  const displayedEventIdsRef = useRef(new Set<string>());
 
   const [goalCountdown, setGoalCountdown] = useState(-1);
   const [goalTeamName, setGoalTeamName] = useState("");
@@ -777,6 +784,7 @@ function MatchPage() {
     setMatchEvents([]);
     setLiveEvents([]);
     eventsScheduledRef.current = false;
+    displayedEventIdsRef.current.clear();
   }, [matchContext, diffScale]);
 
   useEffect(() => {
@@ -835,39 +843,47 @@ function MatchPage() {
     return () => clearInterval(t);
   }, [matchRunning, paused, gameOver, timeLeft, goalCelebrating]);
 
-  // Schedule match events at the halfway point of the match duration
+  // Generate events once at kickoff and display them at random match minutes.
   useEffect(() => {
     if (!matchRunning || paused || gameOver || eventsScheduledRef.current)
       return;
-    if (
-      timeLeft <= Math.floor(MATCH_DURATION / 2) &&
-      !eventsScheduledRef.current
-    ) {
-      eventsScheduledRef.current = true;
-      const club = loadClub();
-      const positioned = club.players.filter((p) => p.position !== null);
-      if (positioned.length > 0) {
-        const generated = generateMatchEvents(positioned);
-        setMatchEvents(generated);
-        // Queue live banners with delays
-        generated.forEach((ev, idx) => {
-          setTimeout(() => {
-            const liveId = ++liveEventIdRef.current;
-            const liveEv: LiveEvent = {
-              id: liveId,
-              type: ev.type,
-              playerName: ev.playerName,
-              minute: ev.minute,
-            };
-            setLiveEvents((prev) => [...prev, liveEv]);
-            setTimeout(() => {
-              setLiveEvents((prev) => prev.filter((e) => e.id !== liveId));
-            }, 4000);
-          }, idx * 2500);
-        });
-      }
+    eventsScheduledRef.current = true;
+    const club = loadClub();
+    const positioned = club.players.filter((p) => p.position !== null);
+    if (positioned.length > 0) {
+      setMatchEvents(generateMatchEvents(positioned));
     }
-  }, [timeLeft, matchRunning, paused, gameOver]);
+  }, [matchRunning, paused, gameOver]);
+
+  useEffect(() => {
+    if (!matchRunning || paused || gameOver) return;
+
+    const elapsedMatchMinute =
+      90 - Math.round((timeLeft / MATCH_DURATION) * 90);
+
+    matchEvents.forEach((ev) => {
+      const eventKey = `${ev.playerId}-${ev.type}-${ev.minute}`;
+      if (
+        ev.minute <= elapsedMatchMinute &&
+        !displayedEventIdsRef.current.has(eventKey)
+      ) {
+        displayedEventIdsRef.current.add(eventKey);
+        const liveId = ++liveEventIdRef.current;
+        setLiveEvents((prev) => [
+          ...prev,
+          {
+            id: liveId,
+            type: ev.type,
+            playerName: ev.playerName,
+            minute: ev.minute,
+          },
+        ]);
+        setTimeout(() => {
+          setLiveEvents((prev) => prev.filter((e) => e.id !== liveId));
+        }, 4000);
+      }
+    });
+  }, [timeLeft, matchEvents, matchRunning, paused, gameOver]);
 
   // Save result and apply events
   useEffect(() => {
@@ -1153,7 +1169,7 @@ function MatchPage() {
             onClick={() => navigate("/matches")}
             className="text-xs font-black uppercase tracking-widest text-gray-600 hover:text-white transition-colors"
           >
-            ← Fixtures
+            ← {t("fixtures")}
           </button>
           <span className="text-[10px] font-black uppercase tracking-widest text-gray-600">
             {matchContext.competitionName}
@@ -1170,14 +1186,14 @@ function MatchPage() {
             }}
           >
             {!matchRunning
-              ? "KO"
+              ? t("ko")
               : gameOver
-                ? "FT"
+                ? t("ft")
                 : isWinning
-                  ? "WIN"
+                  ? t("win")
                   : isLosing
-                    ? "LOSS"
-                    : "DRAW"}
+                    ? t("loss")
+                    : t("liveDraw")}
           </span>
         </div>
 
@@ -1316,11 +1332,11 @@ function MatchPage() {
               border: "1px solid #444",
             }}
           >
-            {paused ? "▶ Resume" : "⏸ Pause"}
+            {paused ? `▶ ${t("resume")}` : `⏸ ${t("pause")}`}
           </button>
           <div className="flex items-center gap-3">
             <span className="text-xs font-bold tracking-widest uppercase text-gray-400">
-              Speed
+              {t("speed")}
             </span>
             <input
               type="range"
